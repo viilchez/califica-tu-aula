@@ -976,7 +976,9 @@
       inline.appendChild(text);
       cell.appendChild(inline);
     }
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${new XMLSerializer().serializeToString(document)}`;
+    const serialized = new XMLSerializer().serializeToString(document);
+    const xmlBody = serialized.replace(/^\s*<\?xml[^?]*\?>/i, "");
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${xmlBody}`;
   }
 
   async function exportWorkbook() {
