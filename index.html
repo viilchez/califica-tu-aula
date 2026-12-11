@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8f4">
+  <meta name="description" content="Una ayuda sencilla para completar el registro de evaluación del aula.">
+  <title>Califica tu aula</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="jszip.min.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#inicio" aria-label="Califica tu aula, inicio">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M7 6.5h12.2A4.8 4.8 0 0 1 24 11.3v14.2H11.8A4.8 4.8 0 0 0 7 30.3V6.5Z" transform="translate(0 -2)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M11 12h8M11 16h8M11 20h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m20.5 24 2 2 4-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span>Califica tu aula</span>
+    </a>
+    <div id="saveStatus" class="save-status" aria-live="polite"><span class="status-dot"></span><span>Progreso guardado aquí</span></div>
+  </header>
+
+  <main id="inicio" class="page-shell">
+    <section id="loadingScreen" class="welcome-screen">
+      <div class="welcome-copy">
+        <p class="eyebrow">Registro de evaluación</p>
+        <h1>Califica a tu grupo<br>con calma.</h1>
+        <p class="welcome-intro">Elige a cada estudiante, marca su nivel y selecciona una conclusión que corresponda a la competencia.</p>
+      </div>
+
+      <div class="load-panel">
+        <h2>Empecemos con los archivos</h2>
+        <p class="muted">Busca los dos archivos de Excel que te compartieron.</p>
+        <label class="file-row" for="registryFile">
+          <span class="file-number">1</span>
+          <span class="file-copy"><strong>Registro de notas</strong><small id="registryFileName">RegNotas_...xlsx</small></span>
+          <span class="file-action">Elegir archivo</span>
+          <input id="registryFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        </label>
+        <label class="file-row" for="bankFile">
+          <span class="file-number">2</span>
+          <span class="file-copy"><strong>Conclusiones descriptivas</strong><small id="bankFileName">Conclusiones 5 años 2025.xlsx</small></span>
+          <span class="file-action">Elegir archivo</span>
+          <input id="bankFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+        </label>
+        <button id="loadButton" class="button button-primary button-wide" type="button" disabled>Continuar</button>
+        <p id="loadMessage" class="form-message" aria-live="polite"></p>
+        <div class="privacy-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></svg>
+          <span>Los archivos se leen en esta página y se quedan en este navegador.</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="appScreen" class="app-screen" hidden>
+      <div class="class-header">
+        <div>
+          <h1 id="classTitle">Tu grupo</h1>
+          <p id="classSubtitle" class="muted"></p>
+        </div>
+        <div class="class-progress" aria-live="polite">
+          <div class="progress-copy"><strong id="progressText">0 de 0 evaluaciones</strong><span id="progressPercent">0%</span></div>
+          <div class="progress-track" role="progressbar" id="progressBar" aria-label="Avance del registro" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+        </div>
+      </div>
+
+      <section class="mode-bar" aria-label="Forma de calificar">
+        <div class="mode-copy">
+          <strong>¿Cómo quieres avanzar?</strong>
+          <span id="modeInstruction" class="muted">Elige un estudiante y completa sus competencias.</span>
+        </div>
+        <div class="mode-actions">
+          <div class="mode-toggle" role="group" aria-label="Forma de calificar">
+            <button id="studentModeButton" type="button" aria-pressed="true">Por estudiante</button>
+            <button id="areaModeButton" type="button" aria-pressed="false">Por área</button>
+          </div>
+          <label id="areaModeControls" class="area-select-wrap" hidden>
+            <span>Área</span>
+            <select id="areaSelect" class="select-control" aria-label="Elige un área"></select>
+          </label>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <aside class="student-panel" aria-label="Lista de estudiantes">
+          <div class="panel-heading">
+            <div><h2>Estudiantes</h2><span id="studentCount" class="muted small"></span></div>
+            <button id="batchOpen" class="button button-subtle button-compact" type="button" title="Sortear asignaciones para varios alumnos">Asignar a varios</button>
+          </div>
+          <label class="search-box">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.5 15.5 4.1 4.1"/></svg>
+            <input id="studentSearch" type="search" placeholder="Buscar estudiante" autocomplete="off" aria-label="Buscar estudiante">
+          </label>
+          <ul id="studentList" class="student-list"></ul>
+          <div class="sidebar-footer">
+            <button id="changeFiles" class="text-button" type="button">Cambiar archivos</button>
+          </div>
+        </aside>
+
+        <section class="work-panel" aria-label="Evaluación del estudiante">
+          <div class="student-heading">
+            <div>
+              <p id="studentOrdinal" class="eyebrow"></p>
+              <h2 id="studentName">Elige un estudiante</h2>
+            </div>
+            <div class="student-nav">
+              <button id="previousStudent" class="icon-button" type="button" aria-label="Estudiante anterior" title="Estudiante anterior"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+              <button id="nextStudent" class="button button-subtle" type="button">Siguiente pendiente <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </div>
+
+          <div id="competencyProgress" class="competency-progress" aria-live="polite"></div>
+
+          <div class="field-block">
+            <label class="field-label" for="competencySelect">¿Qué competencia vas a evaluar?</label>
+            <select id="competencySelect" class="select-control"></select>
+          </div>
+
+          <fieldset class="level-field">
+            <legend class="field-label">Elige el nivel alcanzado</legend>
+            <div class="level-options">
+              <label class="level-option level-ad"><input type="radio" name="level" value="AD"><span>AD</span><small>Logro destacado</small></label>
+              <label class="level-option level-a"><input type="radio" name="level" value="A"><span>A</span><small>Logro esperado</small></label>
+              <label class="level-option level-b"><input type="radio" name="level" value="B"><span>B</span><small>En proceso</small></label>
+              <label class="level-option level-c"><input type="radio" name="level" value="C"><span>C</span><small>En inicio</small></label>
+            </div>
+          </fieldset>
+
+          <div class="conclusion-heading">
+            <div><h3>Conclusión descriptiva</h3><p id="suggestionHint" class="muted">Primero elige un nivel para ver las sugerencias.</p></div>
+            <button id="anotherSuggestion" class="text-button" type="button" hidden>Ver otras</button>
+          </div>
+          <div id="suggestionList" class="suggestion-list" role="radiogroup" aria-label="Sugerencias de conclusión"></div>
+          <div id="manualBlock" class="manual-block" hidden>
+            <label class="field-label" for="manualConclusion">Escribe la conclusión para esta competencia</label>
+            <textarea id="manualConclusion" rows="4" placeholder="Escribe una descripción basada en lo que observaste."></textarea>
+            <p id="manualHint" class="muted small"></p>
+          </div>
+
+          <details class="general-note">
+            <summary>Agregar un comentario general (opcional)</summary>
+            <label class="visually-hidden" for="generalComment">Comentario general para este estudiante</label>
+            <textarea id="generalComment" rows="3" placeholder="Información útil para acompañar su aprendizaje."></textarea>
+            <button id="saveGeneralComment" class="button button-subtle" type="button">Guardar comentario</button>
+          </details>
+
+          <div class="save-evaluation-row">
+            <span id="evaluationMessage" class="muted small" aria-live="polite"></span>
+            <button id="saveEvaluation" class="button button-primary" type="button" disabled>Guardar evaluación</button>
+          </div>
+        </section>
+      </div>
+
+      <footer class="bottom-bar">
+        <div id="exportHint" class="export-hint">Completa las evaluaciones para descargar el registro.</div>
+        <button id="exportButton" class="button button-export" type="button" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+          Descargar Excel
+        </button>
+      </footer>
+    </section>
+  </main>
+
+  <dialog id="batchDialog" class="batch-dialog" aria-labelledby="batchTitle">
+    <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Cerrar" value="cancel" formnovalidate><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+    <div class="dialog-content">
+      <p class="eyebrow">Trabajo en grupo</p>
+      <h2 id="batchTitle">Usar una misma conclusión</h2>
+      <p class="muted">Sortearemos estudiantes pendientes para esta competencia. Antes de guardar, podrás revisar el nivel y la conclusión que recibirá cada uno.</p>
+      <label class="field-label" for="batchCompetency">Competencia</label>
+      <select id="batchCompetency" class="select-control"></select>
+      <fieldset class="level-field batch-level-field">
+        <legend class="field-label">Nivel para el grupo</legend>
+        <div class="level-options level-options-compact">
+          <label class="level-option level-ad"><input type="radio" name="batchLevel" value="AD"><span>AD</span></label>
+          <label class="level-option level-a"><input type="radio" name="batchLevel" value="A"><span>A</span></label>
+          <label class="level-option level-b"><input type="radio" name="batchLevel" value="B"><span>B</span></label>
+          <label class="level-option level-c"><input type="radio" name="batchLevel" value="C"><span>C</span></label>
+        </div>
+      </fieldset>
+      <fieldset class="batch-assignment-field">
+        <legend class="field-label">Conclusiones para el grupo</legend>
+        <label><input type="radio" name="batchAssignmentMode" value="same" checked> Una misma conclusión para todos</label>
+        <label><input type="radio" name="batchAssignmentMode" value="individual"> Sortear una conclusión para cada estudiante</label>
+      </fieldset>
+      <label class="field-label" for="batchCount">¿A cuántos estudiantes?</label>
+      <div class="batch-count-row"><input id="batchCount" class="number-control" type="number" min="1" value="3"><button id="allPendingBatch" class="button button-subtle" type="button">Todos pendientes</button></div>
+      <button id="drawBatch" class="button button-subtle button-wide" type="button">Preparar sorteo</button>
+      <div id="batchPreview" class="batch-preview" aria-live="polite"><p class="muted">Elige una competencia y un nivel para hacer el sorteo.</p></div>
+      <div id="batchManualBlock" class="manual-block" hidden>
+        <label class="field-label" for="batchManualConclusion">Conclusión para el grupo</label>
+        <textarea id="batchManualConclusion" rows="3" placeholder="Escribe la misma conclusión para estos estudiantes."></textarea>
+      </div>
+      <div class="dialog-actions">
+        <button id="cancelBatch" class="button button-subtle" type="button">Cancelar</button>
+        <button id="applyBatch" class="button button-primary" type="button" disabled>Confirmar asignación</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
